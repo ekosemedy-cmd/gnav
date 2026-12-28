@@ -1,0 +1,41 @@
+name: Build IPA
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buat proyek Xcode
+        run: |
+          brew install xcodegen
+          cat > project.yml << 'EOF'
+          name: GNav
+          targets:
+            GNav:
+              type: application
+              platform: iOS
+              deploymentTarget: "17.0"
+              sources: [GNavApp.swift]
+              info:
+                path: Info.plist
+                properties:
+                  UILaunchScreen: {}
+                  NSLocationWhenInUseUsageDescription: Untuk navigasi
+                  UIBackgroundModes: [location]
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.pribadi.gnav
+                  SWIFT_VERSION: "5.0"
+          EOF
+          xcodegen generate
+      - name: Build tanpa tanda tangan
+        run: |
+          xcodebuild -project GNav.xcodeproj -target GNav -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/out" build
+          mkdir Payload
+          cp -R out/Release-iphoneos/GNav.app Payload/
+          zip -r GNav.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GNav-ipa
+          path: GNav.ipa
